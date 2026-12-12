@@ -10,41 +10,83 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
+      # 1. Mengambil source code dari GitHub
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # 2. Setup Java
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. Setup Android SDK
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
+      # 4. Memperbaiki lokasi SDK Manager
+      - name: Fix SDK Manager path
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+
+          mkdir -p "$SDK_ROOT/tools/bin"
+
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" \
+            -type f -name sdkmanager | head -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager tidak ditemukan"
+            exit 1
+          fi
+
+          echo "SDK Manager: $SDKMANAGER"
+
+          ln -sf "$SDKMANAGER" "$SDK_ROOT/tools/bin/sdkmanager"
+
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$SDK_ROOT/platform-tools" >> $GITHUB_PATH
+
+          ls -l "$SDK_ROOT/tools/bin/sdkmanager"
+
+      # 5. Install Android SDK dan NDK
       - name: Install Android NDK
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;25.2.9519653"
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-33" \
+            "build-tools;33.0.2" \
+            "ndk;25.2.9519653"
+
           echo "ANDROID_NDK_LATEST_HOME=$ANDROID_HOME/ndk/25.2.9519653" >> $GITHUB_ENV
 
-      - name: Compile library C untuk Android
-        run: |
-          mkdir -p libs/arm64-v8a
-          $ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang -shared -fPIC -DLIB keuangan.c -o libs/arm64-v8a/libkeuangan.so
-
+      # 6. Setup Python
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
+      # 7. Compile library C untuk Android
+      - name: Compile library C untuk Android
+        run: |
+          mkdir -p libs/arm64-v8a
+
+          $ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang \
+            -shared -fPIC -DLIB keuangan.c \
+            -o libs/arm64-v8a/libkeuangan.so
+
+      # 8. Install Buildozer
       - name: Install Buildozer
         run: |
           python -m pip install --upgrade pip setuptools wheel
           pip install buildozer cython==0.29.33
 
+      # 9. Build APK
       - name: Build APK
-        run: buildozer android debug
+        run: |
+          buildozer android debug
 
+      # 10. Upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
