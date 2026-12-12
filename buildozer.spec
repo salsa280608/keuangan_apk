@@ -10,10 +10,17 @@ requirements = python3,kivy
 orientation = portrait
 fullscreen = 0
 android.archs = arm64-v8a
+
 android.api = 33
 android.minapi = 21
 android.add_libs_arm64_v8a = libs/arm64-v8a/*.so
 android.accept_sdk_license = True
+
+# Gunakan Android SDK yang sudah dipasang GitHub Actions
+android.sdk_path = /usr/local/lib/android/sdk
+android.ndk_path = /usr/local/lib/android/sdk/ndk/25.2.9519653
+android.skip_update = True
+
 
 [buildozer]
 log_level = 2
